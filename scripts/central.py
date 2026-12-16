@@ -12,7 +12,7 @@ def require(ok, msg):
         raise ValueError(str(msg))
 
 def valid(n):
-    require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', n) and len(n) <= 64 and (not P(n).is_reserved()) and (n != 'synced'), 'Nome inválido ou reservado: ' + n)
+    require(isinstance(n, str) and re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', n) and len(n) <= 64 and (not P(n).is_reserved()) and (n != 'synced'), 'Nome inválido ou reservado: ' + str(n))
     return n
 
 def sha(b):
@@ -30,7 +30,7 @@ def inventory(x, strict=False):
         n = f.name.lower()
         a = f.relative_to(x).as_posix()
         if strict:
-            require(not (n in {'.git', '.svn', '.hg', '.ssh', 'node_modules', '.npmrc', '.pypirc', 'id_rsa', 'id_ed25519', 'credentials.json', '__pycache__'} or n.startswith('.env') or n.endswith(('.pem', '.pfx', '.key', '.exe', '.com', '.dll', '.msi', '.lnk', '.url', '.scr', '.sys', '.bat', '.cmd', '.ps1')) or (n == 'skill.md' and a != 'SKILL.md')), 'Revisar fora da biblioteca: ' + a)
+            require(not (n in {'.git', '.svn', '.hg', '.ssh', 'node_modules', '.npmrc', '.pypirc', 'id_rsa', 'id_ed25519', 'credentials.json', '__pycache__'} or n.startswith('.env') or n.endswith(('.pem', '.pfx', '.key', '.exe', '.com', '.dll', '.msi', '.lnk', '.url', '.scr', '.sys')) or (n == 'skill.md' and a != 'SKILL.md')), 'Revisar fora da biblioteca: ' + a)
         if f.is_dir():
             d[a + '/'] = None
             continue
@@ -44,7 +44,9 @@ def manifest(x):
     m = re.match('\\A---\\n(.*?)\\n---[ \\t]*\\n(.*)', s, re.S)
     require(m and m[2].strip(), 'SKILL.md sem cabeçalho ou corpo')
     h = yaml.safe_load(m[1])
-    require(isinstance(h, dict) and isinstance(h.get('description'), str) and h['description'].strip(), 'Descrição ausente')
+    require(isinstance(h, dict), 'Cabeçalho YAML inválido')
+    require(isinstance(h.get('name'), str), 'Nome ausente ou inválido')
+    require(isinstance(h.get('description'), str) and h['description'].strip(), 'Descrição ausente')
     return valid(h['name'])
 
 def link(f, t):
@@ -58,17 +60,30 @@ def unlink(f, t):
     require(f.is_junction() and f.resolve() == t, 'Link inesperado ' + str(f))
     os.rmdir(f)
 
-def collisions(n):
-    paths = [LIB / n]
+def root_matches(n):
+    found = []
     for rel in ROOTS:
-        x = HOME / rel
-        paths.append(x / n)
-        if x.is_dir():
-            paths.extend((a / n for a in x.iterdir() if a.is_dir() and (not a.is_junction()) and (not a.is_symlink()) and (not a.name.startswith('.') or a.name == '.system') and (not (a / 'SKILL.md').is_file())))
-    return [str(f) for f in paths if os.path.lexists(f)]
+        root = HOME / rel
+        candidates = [root / n]
+        if root.is_dir():
+            candidates.extend(
+                a / n for a in sorted(root.iterdir())
+                if a.is_dir() and (not a.is_junction()) and (not a.is_symlink())
+                and (not a.name.startswith('.') or a.name == '.system')
+                and (not (a / 'SKILL.md').is_file())
+            )
+        for f in candidates:
+            if os.path.lexists(f):
+                found.append((f.parent.relative_to(HOME).as_posix(), f))
+    return found
+
+def collisions(n):
+    paths = [str(LIB / n)] if os.path.lexists(LIB / n) else []
+    paths.extend(str(f) for _, f in root_matches(n))
+    return paths
 
 def publish(x, approval=None):
-    x = x.absolute()
+    x = P(os.path.abspath(x))
     safe(LIB)
     safe(x)
     d = inventory(x, True)
@@ -109,14 +124,19 @@ def publish(x, approval=None):
     return checksum
 
 def where(n):
-    x = LIB / valid(n)
-    safe(x)
-    require(manifest(x) == n, x)
-    print(x / 'SKILL.md')
-    for rel in ROOTS:
-        f = HOME / rel / n
-        if os.path.lexists(f):
-            print(rel, '-> central' if f.resolve() == x else '-> LOCAL: conferir precedência')
+    n = valid(n)
+    x = LIB / n
+    found = root_matches(n)
+    in_lib = os.path.lexists(x)
+    if in_lib:
+        safe(x)
+        require(manifest(x) == n, x)
+        print(x / 'SKILL.md')
+    else:
+        require(found, 'Não encontrada: ' + n)
+    for label, f in found:
+        same = in_lib and f.resolve() == x
+        print(label, '-> central' if same else '-> LOCAL: conferir precedência')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

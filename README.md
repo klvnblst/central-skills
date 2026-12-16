@@ -6,7 +6,7 @@ Uma biblioteca única de skills para todos os seus harnesses de IA no Windows. I
 
 Quem alterna entre vários agentes de terminal e IDEs acaba copiando a mesma skill em três ou quatro diretórios diferentes. Quando uma instrução muda, metade dos agentes fica desatualizada.
 
-O **Central Skills** resolve isso com uma fonte única de verdade e um auxiliar mínimo em Python (~140 linhas):
+O **Central Skills** resolve isso com uma fonte única de verdade e um auxiliar mínimo em Python (~160 linhas):
 
 - **Instalação única, vários harnesses:** a pasta canônica vive em `~/.agents/skills/<nome>`. Harnesses com suporte nativo leem direto de lá; para Claude Code e OpenCode, o auxiliar cria junções de diretório NTFS (que funcionam no Windows sem permissão de administrador).
 - **Revisão antes de publicar:** `check` gera o SHA-256 de toda a árvore de arquivos e `install` exige o mesmo hash revisado, barrando conflitos de nome, links inesperados e arquivos sensíveis (como `.git`, `.env`, chaves e binários).

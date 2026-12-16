@@ -1,4 +1,6 @@
 import importlib.util
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
 import unittest
@@ -60,6 +62,44 @@ class CentralTests(unittest.TestCase):
                 c.publish(self.src, digest)
         self.assertFalse((c.LIB / 'example').exists())
         self.assertTrue(self.doc.is_file())
+
+    def test_windows_text_script_allowed_and_binary_blocked(self):
+        (self.src / 'helper.ps1').write_text('Write-Output ok\n', encoding='utf8')
+        digest = c.publish(self.src)
+        c.publish(self.src, digest)
+        self.assertTrue((c.LIB / 'example/helper.ps1').is_file())
+
+        other = c.HOME / 'other'
+        other.mkdir()
+        (other / 'SKILL.md').write_text('---\nname: other\ndescription: Other skill.\n---\n# Other\n', encoding='utf8')
+        (other / 'tool.exe').write_bytes(b'MZ')
+        with self.assertRaises(ValueError):
+            c.publish(other)
+
+    def test_relative_dotdot_path(self):
+        sub = c.HOME / 'sub'
+        sub.mkdir()
+        dotdot = sub / '..' / 'example'
+        digest = c.publish(dotdot)
+        c.publish(dotdot, digest)
+        self.assertTrue((c.LIB / 'example/SKILL.md').is_file())
+
+    def test_non_string_name_in_manifest(self):
+        self.doc.write_text('---\nname: 123\ndescription: Numeric name.\n---\n# Bad\n', encoding='utf8')
+        with self.assertRaises(ValueError):
+            c.publish(self.src)
+
+    def test_where_finds_nested_local_skill(self):
+        nested = c.HOME / '.codex/skills/.system/nested-only'
+        nested.mkdir(parents=True)
+        (nested / 'SKILL.md').write_text('---\nname: nested-only\ndescription: Nested.\n---\n# Nested\n', encoding='utf8')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            c.where('nested-only')
+        self.assertIn('.codex/skills/.system -> LOCAL: conferir precedência', buf.getvalue())
+
+        with self.assertRaises(ValueError):
+            c.where('missing-skill')
 
 
 if __name__ == '__main__':
