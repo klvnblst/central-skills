@@ -1,8 +1,17 @@
 # Central Skills
 
-Uma biblioteca de skills para agentes locais no Windows. Mantenha uma única pasta por skill em `~/.agents/skills`, em vez de sincronizar cópias em cada programa.
+Uma biblioteca única de skills para todos os seus harnesses de IA no Windows. Instale cada skill uma única vez em `~/.agents/skills` e disponibilize o mesmo conjunto para **Claude Code**, **Codex**, **Gemini CLI**, **Copilot CLI**, **OpenCode**, **Hermes** e qualquer outro agente compatível com a raiz compartilhada — sem duplicar pastas, sem scripts de sincronização e sem versões divergentes entre ferramentas.
 
-O auxiliar trabalha apenas com arquivos locais. Não tem telemetria, cliente de rede, serviço residente ou integração com contas. Não baixa pacotes nem executa os scripts das skills que registra.
+## Por que usar
+
+Quem alterna entre vários agentes de terminal e IDEs acaba copiando a mesma skill em três ou quatro diretórios diferentes. Quando uma instrução muda, metade dos agentes fica desatualizada.
+
+O **Central Skills** resolve isso com uma fonte única de verdade e um auxiliar mínimo em Python (~140 linhas):
+
+- **Instalação única, vários harnesses:** a pasta canônica vive em `~/.agents/skills/<nome>`. Harnesses com suporte nativo leem direto de lá; para Claude Code e OpenCode, o auxiliar cria junções de diretório NTFS (que funcionam no Windows sem permissão de administrador).
+- **Revisão antes de publicar:** `check` gera o SHA-256 de toda a árvore de arquivos e `install` exige o mesmo hash revisado, barrando conflitos de nome, links inesperados e arquivos sensíveis (como `.git`, `.env`, chaves e binários).
+- **Instalação atômica com rollback:** se qualquer etapa falhar ao criar as junções, a instalação é revertida sem deixar a biblioteca pela metade nem sobrescrever skills locais ou privadas.
+- **Zero infraestrutura paralela:** trabalha apenas com arquivos locais. Sem daemon, sem cliente de rede, sem telemetria, sem contas externas e sem executar scripts das skills registradas.
 
 ## Instalar esta skill
 
