@@ -1,0 +1,141 @@
+"""Biblioteca pessoal de skills no Windows. Somente diretórios locais já revisados."""
+import argparse, hashlib, os, re, shutil, tempfile, sys, _winapi, json
+from pathlib import Path as P
+import yaml
+HOME = P.home()
+LIB = HOME / '.agents/skills'
+COMPAT = ('.claude/skills', '.config/opencode/skills')
+ROOTS = COMPAT + ('.codex/skills', '.gemini/skills', '.copilot/skills', 'AppData/Local/hermes/skills', '.hermes/skills')
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(str(msg))
+
+def valid(n):
+    require(re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', n) and len(n) <= 64 and (not P(n).is_reserved()) and (n != 'synced'), 'Nome inválido ou reservado: ' + n)
+    return n
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+def safe(f):
+    require(f.resolve() == f and (not f.is_symlink()) and (not f.is_junction()) and (not f.lstat().st_file_attributes & 1024), 'Link ou redirecionamento: ' + str(f))
+
+def inventory(x, strict=False):
+    safe(x)
+    require(x.is_dir(), x)
+    d = {}
+    for f in sorted(x.rglob('*')):
+        safe(f)
+        n = f.name.lower()
+        a = f.relative_to(x).as_posix()
+        if strict:
+            require(not (n in {'.git', '.svn', '.hg', '.ssh', 'node_modules', '.npmrc', '.pypirc', 'id_rsa', 'id_ed25519', 'credentials.json', '__pycache__'} or n.startswith('.env') or n.endswith(('.pem', '.pfx', '.key', '.exe', '.com', '.dll', '.msi', '.lnk', '.url', '.scr', '.sys', '.bat', '.cmd', '.ps1')) or (n == 'skill.md' and a != 'SKILL.md')), 'Revisar fora da biblioteca: ' + a)
+        if f.is_dir():
+            d[a + '/'] = None
+            continue
+        require(f.is_file() and f.stat().st_nlink == 1, f)
+        d[a] = sha(f.read_bytes())
+    require('SKILL.md' in d, 'Falta SKILL.md')
+    return d
+
+def manifest(x):
+    s = (x / 'SKILL.md').read_text(encoding='utf-8-sig')
+    m = re.match('\\A---\\n(.*?)\\n---[ \\t]*\\n(.*)', s, re.S)
+    require(m and m[2].strip(), 'SKILL.md sem cabeçalho ou corpo')
+    h = yaml.safe_load(m[1])
+    require(isinstance(h, dict) and isinstance(h.get('description'), str) and h['description'].strip(), 'Descrição ausente')
+    return valid(h['name'])
+
+def link(f, t):
+    safe(t)
+    safe(f.parent)
+    require(not os.path.lexists(f), f)
+    _winapi.CreateJunction(str(t), str(f))
+    require(f.is_junction() and f.resolve() == t and (f / 'SKILL.md').samefile(t / 'SKILL.md'), f)
+
+def unlink(f, t):
+    require(f.is_junction() and f.resolve() == t, 'Link inesperado ' + str(f))
+    os.rmdir(f)
+
+def collisions(n):
+    paths = [LIB / n]
+    for rel in ROOTS:
+        x = HOME / rel
+        paths.append(x / n)
+        if x.is_dir():
+            paths.extend((a / n for a in x.iterdir() if a.is_dir() and (not a.is_junction()) and (not a.is_symlink()) and (not a.name.startswith('.') or a.name == '.system') and (not (a / 'SKILL.md').is_file())))
+    return [str(f) for f in paths if os.path.lexists(f)]
+
+def publish(x, approval=None):
+    x = x.absolute()
+    safe(LIB)
+    safe(x)
+    d = inventory(x, True)
+    n = manifest(x)
+    target = LIB / n
+    require(x.name == n, 'Nome da pasta diferente do manifesto')
+    require(not any((x.is_relative_to(HOME / a) for a in (*ROOTS, '.agents/skills'))), 'Prepare em pasta externa aos índices.')
+    conf = collisions(n)
+    require(not conf, 'Já existe, nada sobrescrito: ' + str(conf))
+    checksum = sha(json.dumps(d, sort_keys=True, ensure_ascii=True).encode())
+    print(n, checksum)
+    if not approval:
+        return checksum
+    require(approval == checksum, 'O pacote mudou ou o hash não confere.')
+    links = []
+    placed = False
+    with tempfile.TemporaryDirectory(dir=LIB.parent, prefix='stage-') as folder:
+        stage = P(folder) / n
+        shutil.copytree(x, stage, symlinks=True)
+        require(inventory(stage, True) == d, 'Cópia divergente')
+        try:
+            stage.rename(target)
+            placed = True
+            for rel in COMPAT:
+                if not (HOME / rel).is_dir():
+                    continue
+                f = HOME / rel / n
+                link(f, target)
+                links.append(f)
+            require(inventory(target, True) == d, 'Conteúdo alterado')
+            print(target / 'SKILL.md')
+        except BaseException:
+            for f in reversed(links):
+                unlink(f, target)
+            if placed and inventory(target) == d:
+                target.rename(stage)
+            raise
+    return checksum
+
+def where(n):
+    x = LIB / valid(n)
+    safe(x)
+    require(manifest(x) == n, x)
+    print(x / 'SKILL.md')
+    for rel in ROOTS:
+        f = HOME / rel / n
+        if os.path.lexists(f):
+            print(rel, '-> central' if f.resolve() == x else '-> LOCAL: conferir precedência')
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    cmd = parser.add_subparsers(dest='op', required=True)
+    cmd.add_parser('list')
+    cmd.add_parser('where').add_argument('name')
+    cmd.add_parser('check').add_argument('folder', type=P)
+    inst = cmd.add_parser('install')
+    inst.add_argument('folder', type=P)
+    inst.add_argument('--reviewed-sha256', required=True)
+    args = parser.parse_args()
+    if args.op == 'list':
+        print('\n'.join(sorted((x.name for x in LIB.iterdir() if (x / 'SKILL.md').is_file()))))
+    elif args.op == 'where':
+        where(args.name)
+    else:
+        publish(args.folder, getattr(args, 'reviewed_sha256', None))
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, KeyError, OSError, yaml.YAMLError) as e:
+        sys.exit('Interrompido: ' + str(e))

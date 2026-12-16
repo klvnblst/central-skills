@@ -1,0 +1,10 @@
+# Lista fechada: nenhuma biblioteca local, credencial, log ou backup.
+*
+!/.gitignore
+!/README.md
+!/SKILL.md
+!/requirements.txt
+!/scripts/
+!/scripts/central.py
+!/tests/
+!/tests/test_central.py
