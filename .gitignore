@@ -1,6 +1,7 @@
 # Lista fechada: nenhuma biblioteca local, credencial, log ou backup.
 *
 !/.gitignore
+!/LICENSE
 !/README.md
 !/SKILL.md
 !/requirements.txt
