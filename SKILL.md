@@ -1,21 +1,21 @@
 ---
 name: central-skills
-description: Instalar e localizar skills compartilhadas no Windows.
+description: Install and locate shared agent skills on Windows.
 ---
 # Central Skills
 
-Use para instalar, importar, localizar ou atualizar uma skill de uso geral. A raiz comum é `~/.agents/skills`, onde `~` representa a pasta pessoal do usuário atual. Cada skill ocupa `<nome>/SKILL.md` e mantém seus recursos na mesma pasta. Resolva referências a partir da pasta da skill, não do projeto aberto. Preserve variantes nativas e mantenha material privado, configurações, credenciais, memórias e skills de projeto fora da biblioteca.
+Use this skill to install, import, locate, or update a general-purpose skill. The shared root is `~/.agents/skills`, where `~` is the current user's home directory. Each skill lives at `<name>/SKILL.md` and keeps its resources in the same folder. Resolve relative paths from the skill folder, not from the active workspace. Preserve native variants and keep private material, configs, credentials, memories, and project-specific skills outside the shared library.
 
-## Instalação
+## Installation
 
-Nos exemplos em PowerShell, `$cli` aponta para `scripts/central.py` dentro da pasta desta skill. Se o arquivo não estiver lá, pare e peça a instalação do pacote completo.
+In the PowerShell examples below, `$cli` points to `scripts/central.py` inside this skill's folder. If that file is missing, stop and ask for the full package to be installed.
 
-1. Confira `python -I $cli list` e `python -I $cli where NOME`. Se já existir, informe o caminho. Não use instaladores que criam cópias em vários agentes. Uma integração exclusiva precisa de confirmação para instalação local.
-2. Antes de baixar um pacote, informe a origem e peça permissão. Fixe a revisão e confira o SHA-256 do artefato com a fonte quando disponível. Nunca ignore bloqueios de segurança. Inspecione o conteúdo fora de qualquer índice de skills. Revise instruções, scripts, licenças, dependências, rede e possíveis segredos. Não execute o pacote durante o registro.
-3. Prepare uma pasta com o nome da skill, sem metadados Git ou dados privados. Para pacotes múltiplos, confira as dependências e revise todos os componentes antes de instalar o primeiro. Cada instalação é independente.
-4. Execute `python -I $cli check PASTA`. Após revisar a árvore correspondente, execute `python -I $cli install PASTA --reviewed-sha256 HASH_DA_ARVORE`. Este hash não é o do arquivo compactado. O auxiliar não substitui destinos existentes. Em caso de conflito, pare e informe o usuário.
-5. Verifique com `python -I $cli where NOME`. Releia o manifesto e confira a descoberta no programa de destino. Se necessário, abra outra sessão. Informe o caminho e os testes realizados.
+1. Run `python -I $cli list` and `python -I $cli where NAME`. If it already exists, report the path. Do not run third-party installers that duplicate folders across multiple agents. Tool-exclusive integrations require explicit confirmation for local installation.
+2. Before downloading any package, disclose the source and ask for permission. Pin the revision and verify the artifact SHA-256 against the upstream source when available. Never bypass security checks. Inspect contents outside any indexed skills directory. Review instructions, scripts, licenses, dependencies, network usage, and potential secrets. Do not execute the package during registration.
+3. Prepare a staging folder named after the skill, without Git metadata or private data. For multi-skill bundles, check dependencies and review every component before installing the first one. Each installation is independent.
+4. Run `python -I $cli check FOLDER`. After reviewing the corresponding file tree, run `python -I $cli install FOLDER --reviewed-sha256 TREE_HASH`. This hash is for the extracted tree, not an archive file. The helper never overwrites existing destinations. On collision, stop and inform the user.
+5. Verify with `python -I $cli where NAME`. Re-read the manifest and verify discovery in the target agent. Reopen the session if needed. Report the installed path and verification checks performed.
 
-## Atualização
+## Updating
 
-Compare a árvore inteira e preserve personalizações. Faça backup fora dos índices e peça confirmação para resolver divergências. Não apague recursivamente o conteúdo de junções: elas apontam para a pasta real. Não propague automaticamente alterações de terceiros. O auxiliar não faz atualizações destrutivas.
+Diff the entire folder and preserve local customizations. Create a backup outside all indexed directories and ask for confirmation before resolving divergences. Never recursively delete inside a junction: it points to the real directory. Do not automatically propagate third-party changes. The helper does not perform destructive updates.

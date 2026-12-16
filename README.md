@@ -1,28 +1,28 @@
 # Shared Agent Skills
 
-Uma biblioteca única de skills para todos os seus harnesses de IA no Windows. Instale cada skill uma única vez em `~/.agents/skills` e disponibilize o mesmo conjunto para **Claude Code**, **Codex**, **Gemini CLI**, **Copilot CLI**, **OpenCode**, **Hermes** e qualquer outro agente compatível com a raiz compartilhada — sem duplicar pastas, sem scripts de sincronização e sem versões divergentes entre ferramentas.
+A single shared skill library for all your AI agent harnesses on Windows. Install each skill once in `~/.agents/skills` and expose the same set to **Claude Code**, **Codex**, **Gemini CLI**, **Copilot CLI**, **OpenCode**, **Hermes**, and any other agent that reads the shared root — no duplicate folders, no sync scripts, and no drifting copies across tools.
 
-## Por que usar
+## Why use this
 
-Quem alterna entre vários agentes de terminal e IDEs acaba copiando a mesma skill em três ou quatro diretórios diferentes. Quando uma instrução muda, metade dos agentes fica desatualizada.
+Switching between terminal agents and IDEs usually means copying the same skill into three or four separate directories. The moment you update an instruction, half your agents fall out of sync.
 
-O **Shared Agent Skills** resolve isso com uma fonte única de verdade e um auxiliar mínimo em Python (~160 linhas):
+**Shared Agent Skills** solves this with one source of truth and a minimal Python helper (~160 lines):
 
-- **Instalação única, vários harnesses:** a pasta canônica vive em `~/.agents/skills/<nome>`. Harnesses com suporte nativo leem direto de lá; para Claude Code e OpenCode, o auxiliar cria junções de diretório NTFS (que funcionam no Windows sem permissão de administrador).
-- **Revisão antes de publicar:** `check` gera o SHA-256 de toda a árvore de arquivos e `install` exige o mesmo hash revisado, barrando conflitos de nome, links inesperados e arquivos sensíveis (como `.git`, `.env`, chaves e binários).
-- **Instalação atômica com rollback:** se qualquer etapa falhar ao criar as junções, a instalação é revertida sem deixar a biblioteca pela metade nem sobrescrever skills locais ou privadas.
-- **Zero infraestrutura paralela:** trabalha apenas com arquivos locais. Sem daemon, sem cliente de rede, sem telemetria, sem contas externas e sem executar scripts das skills registradas.
+- **Install once, use everywhere:** the canonical folder lives in `~/.agents/skills/<name>`. Harnesses with native support read directly from there; for Claude Code and OpenCode, the helper creates NTFS directory junctions (which work on Windows without Administrator privileges or Developer Mode).
+- **Review before installing:** `check` computes a SHA-256 hash of the entire file tree and `install` requires that exact reviewed hash, blocking name collisions, unexpected links, and sensitive files (such as `.git`, `.env`, keys, and binaries).
+- **Atomic install with rollback:** if creating any junction fails, the install rolls back cleanly without leaving partial state or overwriting local or private skills.
+- **Zero background infrastructure:** works strictly on local files. No daemon, no tray app, no network client, no telemetry, no external accounts, and never executes scripts from registered skills.
 
-## Instalar esta skill
+## Install this skill
 
-Requisitos: Windows, CPython 3.12 ou 3.13, PyYAML 6 e um volume que aceite junções de diretório. Os exemplos usam PowerShell. Se precisar instalar a dependência, use `python -m pip install -r requirements.txt` em um ambiente virtual de confiança. O modo isolado `-I` não lê pacotes da pasta de usuário.
+Requirements: Windows, CPython 3.12 or 3.13, PyYAML 6, and a filesystem volume that supports directory junctions. Examples use PowerShell. To install the dependency, run `python -m pip install -r requirements.txt` inside a trusted virtual environment. Python's isolated mode (`-I`) ignores user site-packages.
 
-Após revisar o repositório, abra a pasta dele e execute:
+After reviewing the repository, open its folder and run:
 
 ```powershell
 $lib = Join-Path $HOME '.agents/skills'
 $dest = Join-Path $lib 'central-skills'
-if (Test-Path -LiteralPath $dest) { throw 'Skill existente: compare antes de atualizar.' }
+if (Test-Path -LiteralPath $dest) { throw 'Skill already exists: compare before updating.' }
 New-Item -ItemType Directory -Force -Path $lib | Out-Null
 New-Item -ItemType Directory -Path $dest -ErrorAction Stop | Out-Null
 Copy-Item -LiteralPath ./SKILL.md -Destination $dest
@@ -31,38 +31,42 @@ $cli = Join-Path $dest 'scripts/central.py'
 python -I $cli where central-skills
 ```
 
-Não inicialize um repositório Git dentro da biblioteca pessoal. Se preferir um ambiente virtual, use o mesmo interpretador nos comandos seguintes.
+Do not initialize a Git repository inside your personal skill library. If you use a virtual environment, run the following commands with that same Python interpreter.
 
-## Registrar outra skill
+## Register another skill
 
-Para uma pasta local `./exemplo` contendo `SKILL.md` com `name: exemplo`, `description` e corpo em Markdown:
+Given a local folder `./example` containing a `SKILL.md` with `name: example`, `description`, and a Markdown body:
 
 ```powershell
-python -I $cli check ./exemplo
-# Revise os arquivos e confira o hash retornado antes de prosseguir.
-python -I $cli install ./exemplo --reviewed-sha256 HASH_DA_ARVORE
-python -I $cli where exemplo
+python -I $cli check ./example
+# Review the files and confirm the returned tree hash before proceeding.
+python -I $cli install ./example --reviewed-sha256 TREE_HASH
+python -I $cli where example
 python -I $cli list
 ```
 
-`check` calcula um SHA-256 do inventário. `install` confere novamente o conteúdo e recusa conflitos de nome. O hash identifica o que foi revisado; não comprova autoria nem ausência de código malicioso. Links, alguns arquivos sensíveis e certos executáveis são recusados. Outros arquivos ainda podem conter segredos. Trabalhe com uma pasta local estável, sem edição concorrente.
+`check` computes a SHA-256 digest of the file inventory. `install` verifies the contents again and refuses name collisions. The hash identifies what was reviewed; it does not prove authorship or the absence of malicious code. Links, certain sensitive files, and compiled binaries or shortcuts are rejected. Other files may still contain secrets. Work from a stable local folder with no concurrent edits.
 
-## Configurar os agentes
+## Configure your agents
 
-- **Codex, Gemini CLI e Copilot CLI:** use a descoberta de `~/.agents/skills` nas versões compatíveis.
-- **Hermes:** adicione `~/.agents/skills` à lista `skills.external_dirs`, preservando outras entradas. Mantenha o diretório de criação automática separado para aprendizado privado.
-- **Claude Code e OpenCode:** ao instalar novas skills, o auxiliar cria junções se os respectivos diretórios pessoais de skills já existirem. Para disponibilizar a própria `central-skills`, aponte as instruções globais para o manifesto abaixo ou crie uma junção individual em um caminho livre.
+- **Codex, Gemini CLI, and Copilot CLI:** rely on native `~/.agents/skills` discovery in compatible versions.
+- **Hermes:** add `~/.agents/skills` to `skills.external_dirs`, preserving existing entries. Keep the auto-created skills directory separate for private learning.
+- **Claude Code and OpenCode:** when installing new skills, the helper creates directory junctions automatically if their personal skills folders already exist. To expose `central-skills` itself, point your global instructions to its manifest below or create an individual junction in a free path.
 
-Instrução sugerida para cada agente:
+Suggested global instruction for each agent:
 
-> Para localizar ou instalar skills globais, leia `~/.agents/skills/central-skills/SKILL.md`. Use a biblioteca compartilhada e preserve variantes privadas, nativas ou específicas de projetos.
+> To locate or install global skills, read `~/.agents/skills/central-skills/SKILL.md`. Use the shared library and preserve private, native, or project-specific variants.
 
-Reabra as sessões para atualizar os índices. Este pacote não migra cópias existentes, não altera configurações dos agentes nem intercepta instaladores externos. Um agente com acesso de escrita pode alterar a mesma skill lida pelos demais. Antes de remover uma junção, confira o destino e remova somente o vínculo.
+Reopen agent sessions to refresh their skill indexes. This package does not migrate existing copies, modify agent configs, or intercept third-party installers. An agent with write access can modify the same shared skill read by other agents. Before deleting a junction, verify its target and remove only the link itself.
 
-## Testes
+## Tests
 
 ```powershell
 python -I -B tests/test_central.py
 ```
 
-Os testes usam uma biblioteca temporária, sem alterar as skills instaladas.
+The test suite runs against a temporary library without touching your installed skills.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

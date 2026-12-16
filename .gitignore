@@ -1,4 +1,4 @@
-# Lista fechada: nenhuma biblioteca local, credencial, log ou backup.
+# Closed allowlist: never commit local libraries, credentials, logs, or backups.
 *
 !/.gitignore
 !/LICENSE

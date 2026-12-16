@@ -1,4 +1,4 @@
-"""Biblioteca pessoal de skills no Windows. Somente diretórios locais já revisados."""
+"""Personal shared skill library on Windows. Reviewed local directories only."""
 import argparse, hashlib, os, re, shutil, tempfile, sys, _winapi, json
 from pathlib import Path as P
 import yaml
@@ -12,14 +12,14 @@ def require(ok, msg):
         raise ValueError(str(msg))
 
 def valid(n):
-    require(isinstance(n, str) and re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', n) and len(n) <= 64 and (not P(n).is_reserved()) and (n != 'synced'), 'Nome inválido ou reservado: ' + str(n))
+    require(isinstance(n, str) and re.fullmatch('[a-z0-9]+(?:-[a-z0-9]+)*', n) and len(n) <= 64 and (not P(n).is_reserved()) and (n != 'synced'), 'Invalid or reserved name: ' + str(n))
     return n
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 def safe(f):
-    require(f.resolve() == f and (not f.is_symlink()) and (not f.is_junction()) and (not f.lstat().st_file_attributes & 1024), 'Link ou redirecionamento: ' + str(f))
+    require(f.resolve() == f and (not f.is_symlink()) and (not f.is_junction()) and (not f.lstat().st_file_attributes & 1024), 'Link or redirection not allowed: ' + str(f))
 
 def inventory(x, strict=False):
     safe(x)
@@ -30,23 +30,23 @@ def inventory(x, strict=False):
         n = f.name.lower()
         a = f.relative_to(x).as_posix()
         if strict:
-            require(not (n in {'.git', '.svn', '.hg', '.ssh', 'node_modules', '.npmrc', '.pypirc', 'id_rsa', 'id_ed25519', 'credentials.json', '__pycache__'} or n.startswith('.env') or n.endswith(('.pem', '.pfx', '.key', '.exe', '.com', '.dll', '.msi', '.lnk', '.url', '.scr', '.sys')) or (n == 'skill.md' and a != 'SKILL.md')), 'Revisar fora da biblioteca: ' + a)
+            require(not (n in {'.git', '.svn', '.hg', '.ssh', 'node_modules', '.npmrc', '.pypirc', 'id_rsa', 'id_ed25519', 'credentials.json', '__pycache__'} or n.startswith('.env') or n.endswith(('.pem', '.pfx', '.key', '.exe', '.com', '.dll', '.msi', '.lnk', '.url', '.scr', '.sys')) or (n == 'skill.md' and a != 'SKILL.md')), 'Review outside library: ' + a)
         if f.is_dir():
             d[a + '/'] = None
             continue
         require(f.is_file() and f.stat().st_nlink == 1, f)
         d[a] = sha(f.read_bytes())
-    require('SKILL.md' in d, 'Falta SKILL.md')
+    require('SKILL.md' in d, 'Missing SKILL.md')
     return d
 
 def manifest(x):
     s = (x / 'SKILL.md').read_text(encoding='utf-8-sig')
     m = re.match('\\A---\\n(.*?)\\n---[ \\t]*\\n(.*)', s, re.S)
-    require(m and m[2].strip(), 'SKILL.md sem cabeçalho ou corpo')
+    require(m and m[2].strip(), 'SKILL.md missing frontmatter or body')
     h = yaml.safe_load(m[1])
-    require(isinstance(h, dict), 'Cabeçalho YAML inválido')
-    require(isinstance(h.get('name'), str), 'Nome ausente ou inválido')
-    require(isinstance(h.get('description'), str) and h['description'].strip(), 'Descrição ausente')
+    require(isinstance(h, dict), 'Invalid YAML frontmatter')
+    require(isinstance(h.get('name'), str), 'Missing or invalid name')
+    require(isinstance(h.get('description'), str) and h['description'].strip(), 'Missing description')
     return valid(h['name'])
 
 def link(f, t):
@@ -57,7 +57,7 @@ def link(f, t):
     require(f.is_junction() and f.resolve() == t and (f / 'SKILL.md').samefile(t / 'SKILL.md'), f)
 
 def unlink(f, t):
-    require(f.is_junction() and f.resolve() == t, 'Link inesperado ' + str(f))
+    require(f.is_junction() and f.resolve() == t, 'Unexpected link: ' + str(f))
     os.rmdir(f)
 
 def root_matches(n):
@@ -89,21 +89,21 @@ def publish(x, approval=None):
     d = inventory(x, True)
     n = manifest(x)
     target = LIB / n
-    require(x.name == n, 'Nome da pasta diferente do manifesto')
-    require(not any((x.is_relative_to(HOME / a) for a in (*ROOTS, '.agents/skills'))), 'Prepare em pasta externa aos índices.')
+    require(x.name == n, 'Folder name does not match manifest')
+    require(not any((x.is_relative_to(HOME / a) for a in (*ROOTS, '.agents/skills'))), 'Prepare in a directory outside skill indexes.')
     conf = collisions(n)
-    require(not conf, 'Já existe, nada sobrescrito: ' + str(conf))
+    require(not conf, 'Already exists, nothing overwritten: ' + str(conf))
     checksum = sha(json.dumps(d, sort_keys=True, ensure_ascii=True).encode())
     print(n, checksum)
     if not approval:
         return checksum
-    require(approval == checksum, 'O pacote mudou ou o hash não confere.')
+    require(approval == checksum, 'Package changed or hash mismatch.')
     links = []
     placed = False
     with tempfile.TemporaryDirectory(dir=LIB.parent, prefix='stage-') as folder:
         stage = P(folder) / n
         shutil.copytree(x, stage, symlinks=True)
-        require(inventory(stage, True) == d, 'Cópia divergente')
+        require(inventory(stage, True) == d, 'Divergent copy')
         try:
             stage.rename(target)
             placed = True
@@ -113,7 +113,7 @@ def publish(x, approval=None):
                 f = HOME / rel / n
                 link(f, target)
                 links.append(f)
-            require(inventory(target, True) == d, 'Conteúdo alterado')
+            require(inventory(target, True) == d, 'Content changed during install')
             print(target / 'SKILL.md')
         except BaseException:
             for f in reversed(links):
@@ -133,10 +133,10 @@ def where(n):
         require(manifest(x) == n, x)
         print(x / 'SKILL.md')
     else:
-        require(found, 'Não encontrada: ' + n)
+        require(found, 'Not found: ' + n)
     for label, f in found:
         same = in_lib and f.resolve() == x
-        print(label, '-> central' if same else '-> LOCAL: conferir precedência')
+        print(label, '-> central' if same else '-> LOCAL: check precedence')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -158,4 +158,4 @@ if __name__ == '__main__':
     try:
         main()
     except (ValueError, KeyError, OSError, yaml.YAMLError) as e:
-        sys.exit('Interrompido: ' + str(e))
+        sys.exit('Aborted: ' + str(e))

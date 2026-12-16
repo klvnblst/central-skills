@@ -96,7 +96,7 @@ class CentralTests(unittest.TestCase):
         buf = io.StringIO()
         with redirect_stdout(buf):
             c.where('nested-only')
-        self.assertIn('.codex/skills/.system -> LOCAL: conferir precedência', buf.getvalue())
+        self.assertIn('.codex/skills/.system -> LOCAL: check precedence', buf.getvalue())
 
         with self.assertRaises(ValueError):
             c.where('missing-skill')
