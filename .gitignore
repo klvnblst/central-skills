@@ -1,6 +1,8 @@
 # Closed allowlist: never commit local libraries, credentials, logs, or backups.
 *
 !/.gitignore
+!/.github/
+!/.github/FUNDING.yml
 !/LICENSE
 !/README.md
 !/SKILL.md

@@ -67,6 +67,10 @@ python -I -B tests/test_central.py
 
 The test suite runs against a temporary library without touching your installed skills.
 
+## Support
+
+This project is free and open source under the MIT license. If it saved you time, you can support its maintenance on [Buy Me a Coffee](https://buymeacoffee.com/spnova05).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
