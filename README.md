@@ -45,7 +45,7 @@ python -I $cli where example
 python -I $cli list
 ```
 
-`check` computes a SHA-256 digest of the file inventory. `install` verifies the contents again and refuses name collisions. The hash identifies what was reviewed; it does not prove authorship or the absence of malicious code. Links, certain sensitive files, and compiled binaries or shortcuts are rejected. Other files may still contain secrets. Work from a stable local folder with no concurrent edits.
+`check` computes a SHA-256 digest of the file inventory and warns on stderr if `SKILL.md` declares frontmatter fields outside the portable Agent Skills core (`name`, `description`, `license`, `compatibility`, `metadata`). `install` verifies the contents again and refuses name collisions. The hash identifies what was reviewed; it does not prove authorship or the absence of malicious code. Links, certain sensitive files, and compiled binaries or shortcuts are rejected. Other files may still contain secrets. Work from a stable local folder with no concurrent edits.
 
 ## Configure your agents
 

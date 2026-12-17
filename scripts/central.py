@@ -6,6 +6,7 @@ HOME = P.home()
 LIB = HOME / '.agents/skills'
 COMPAT = ('.claude/skills', '.config/opencode/skills')
 ROOTS = COMPAT + ('.codex/skills', '.gemini/skills', '.copilot/skills', 'AppData/Local/hermes/skills', '.hermes/skills')
+PORTABLE_FIELDS = frozenset({'name', 'description', 'license', 'compatibility', 'metadata'})
 
 def require(ok, msg):
     if not ok:
@@ -39,7 +40,7 @@ def inventory(x, strict=False):
     require('SKILL.md' in d, 'Missing SKILL.md')
     return d
 
-def manifest(x):
+def manifest(x, warn=False):
     s = (x / 'SKILL.md').read_text(encoding='utf-8-sig')
     m = re.match('\\A---\\n(.*?)\\n---[ \\t]*\\n(.*)', s, re.S)
     require(m and m[2].strip(), 'SKILL.md missing frontmatter or body')
@@ -47,6 +48,10 @@ def manifest(x):
     require(isinstance(h, dict), 'Invalid YAML frontmatter')
     require(isinstance(h.get('name'), str), 'Missing or invalid name')
     require(isinstance(h.get('description'), str) and h['description'].strip(), 'Missing description')
+    if warn:
+        extra = sorted(str(k) for k in h if k not in PORTABLE_FIELDS)
+        if extra:
+            print('Warning: non-portable frontmatter fields (other harnesses may ignore them): ' + ', '.join(extra), file=sys.stderr)
     return valid(h['name'])
 
 def link(f, t):
@@ -87,7 +92,7 @@ def publish(x, approval=None):
     safe(LIB)
     safe(x)
     d = inventory(x, True)
-    n = manifest(x)
+    n = manifest(x, warn=not approval)
     target = LIB / n
     require(x.name == n, 'Folder name does not match manifest')
     require(not any((x.is_relative_to(HOME / a) for a in (*ROOTS, '.agents/skills'))), 'Prepare in a directory outside skill indexes.')

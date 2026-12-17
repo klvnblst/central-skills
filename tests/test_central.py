@@ -1,6 +1,6 @@
 import importlib.util
 import io
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import tempfile
 import unittest
@@ -100,6 +100,23 @@ class CentralTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             c.where('missing-skill')
+
+    def test_non_portable_frontmatter_warns_without_blocking(self):
+        self.doc.write_text(
+            '---\nname: example\ndescription: Example skill.\nlicense: MIT\ncontext: fork\nallowed-tools: Bash\n---\n# Example\n',
+            encoding='utf8',
+        )
+        err = io.StringIO()
+        with redirect_stderr(err):
+            digest = c.publish(self.src)
+        self.assertIn('allowed-tools, context', err.getvalue())
+        self.assertNotIn('license', err.getvalue())
+
+        install_err = io.StringIO()
+        with redirect_stderr(install_err):
+            c.publish(self.src, digest)
+        self.assertEqual(install_err.getvalue(), '')
+        self.assertTrue((c.LIB / 'example/SKILL.md').is_file())
 
 
 if __name__ == '__main__':
